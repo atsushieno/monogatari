@@ -24,6 +24,7 @@ const base = process.env.BASE_PATH ?? "/";
 export default defineConfig({
   site: config.site.url,
   base,
+  compressHTML: true,
   integrations: [
     mdx(),
     sitemap({
