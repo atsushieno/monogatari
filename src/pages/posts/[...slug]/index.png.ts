@@ -14,6 +14,34 @@ const regularFontPath = join(
 );
 const boldFontPath = join(process.cwd(), "src/assets/fonts/NotoSansJP-Bold.ttf");
 
+type SatoriFonts = Parameters<typeof satori>[1]["fonts"];
+
+// satori caches parsed fonts by the identity of the font data buffers, so the
+// same array (and buffers) must be reused across images. Re-reading the fonts
+// per image forces both large CJK fonts to be re-parsed for every post.
+let fontsPromise: Promise<SatoriFonts> | undefined;
+
+function loadFonts(): Promise<SatoriFonts> {
+  fontsPromise ??= Promise.all([
+    readFile(regularFontPath),
+    readFile(boldFontPath),
+  ]).then(([regularData, boldData]) => [
+    {
+      name: "Noto Sans JP",
+      data: regularData,
+      weight: 400,
+      style: "normal",
+    },
+    {
+      name: "Noto Sans JP",
+      data: boldData,
+      weight: 700,
+      style: "normal",
+    },
+  ]);
+  return fontsPromise;
+}
+
 export async function getStaticPaths() {
   if (!config.features.dynamicOgImage) {
     return [];
@@ -34,10 +62,7 @@ export const GET: APIRoute = async ({ props }) => {
     return new Response(null, { status: 404, statusText: "Not found" });
   }
 
-  const [regularData, boldData] = await Promise.all([
-    readFile(regularFontPath),
-    readFile(boldFontPath),
-  ]);
+  const fonts = await loadFonts();
 
   const svg = await satori(
     {
@@ -167,20 +192,7 @@ export const GET: APIRoute = async ({ props }) => {
       width: 1200,
       height: 630,
       embedFont: true,
-      fonts: [
-        {
-          name: "Noto Sans JP",
-          data: regularData,
-          weight: 400,
-          style: "normal",
-        },
-        {
-          name: "Noto Sans JP",
-          data: boldData,
-          weight: 700,
-          style: "normal",
-        },
-      ],
+      fonts,
     }
   );
 
